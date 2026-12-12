@@ -1,0 +1,342 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public creator or caller profile visible in discovery, live rooms, and chats.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "role": { "type": "string", "enum": ["male", "female", "admin"] },
+        "gender": { "type": "string", "enum": ["male", "female"] },
+        "country": { "type": "string", "maxLength": 64 },
+        "dateOfBirth": { "type": "string", "maxLength": 16 },
+        "age": { "type": "number" },
+        "onboardingCompleted": { "type": "boolean" },
+        "avatarUrl": { "type": "string", "maxLength": 65000 },
+        "headline": { "type": "string", "maxLength": 120 },
+        "bio": { "type": "string", "maxLength": 280 },
+        "interests": { "type": "array" },
+        "spokenLanguage": { "type": "string", "enum": ["bn", "hi", "ur", "ar", "en"] },
+        "preferredTranslationLanguage": { "type": "string", "enum": ["bn", "hi", "ur", "ar", "en"] },
+        "isVerified": { "type": "boolean" },
+        "isOnline": { "type": "boolean" },
+        "ratePerMinuteCoins": { "type": "number" },
+        "elevenLabsVoiceId": { "type": "string", "maxLength": 128 },
+        "themePreset": { "type": "string", "enum": ["dark-luxury-gold", "obsidian-emerald", "velvet-crimson", "pearl-ivory"] },
+        "uiLanguage": { "type": "string", "enum": ["bn", "hi", "ur", "ar", "en"] },
+        "totalCoinsPurchased": { "type": "number" },
+        "totalCoinsSpent": { "type": "number" },
+        "totalGiftsSentCoins": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "spokenLanguage", "preferredTranslationLanguage", "isVerified", "isOnline", "ratePerMinuteCoins", "themePreset", "uiLanguage", "createdAt", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private PII, coin balance, creator earnings, phone, and KYC status isolated to owner and admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 0, "maxLength": 180 },
+        "phoneNumber": { "type": "string", "maxLength": 32 },
+        "freeTrialUsed": { "type": "boolean" },
+        "coinBalance": { "type": "number" },
+        "earningsCoins": { "type": "number" },
+        "totalMinutesEarned": { "type": "number" },
+        "kycStatus": { "type": "string", "enum": ["none", "pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "coinBalance", "earningsCoins", "totalMinutesEarned", "kycStatus", "createdAt", "updatedAt"]
+    },
+    "VerificationRequest": {
+      "title": "VerificationRequest",
+      "description": "Account identity verification submission reviewed by Super Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "documentType": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "documentRef": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "selfieNote": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "fullName", "documentType", "documentRef", "status", "createdAt", "updatedAt"]
+    },
+    "PlatformConfig": {
+      "title": "PlatformConfig",
+      "description": "Super Admin configuration for pricing, commissions, checkout URL, Agora SDK, and ElevenLabs engine.",
+      "type": "object",
+      "properties": {
+        "baseVideoCoinsPerMin": { "type": "number" },
+        "baseVoiceCoinsPerMin": { "type": "number" },
+        "translationExtraCoinsPerMin": { "type": "number" },
+        "femaleCommissionPercent": { "type": "number" },
+        "thirdPartyCheckoutUrl": { "type": "string", "minLength": 8, "maxLength": 500 },
+        "agoraAppId": { "type": "string", "maxLength": 128 },
+        "agoraCodec": { "type": "string", "enum": ["vp8", "h264", "vp9"] },
+        "agoraDualStream": { "type": "boolean" },
+        "agoraRegion": { "type": "string", "maxLength": 40 },
+        "elevenLabsModelId": { "type": "string", "maxLength": 80 },
+        "elevenLabsLatencyTier": { "type": "number" },
+        "hasAgoraCertificate": { "type": "boolean" },
+        "hasElevenLabsKey": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["baseVideoCoinsPerMin", "baseVoiceCoinsPerMin", "translationExtraCoinsPerMin", "femaleCommissionPercent", "thirdPartyCheckoutUrl", "agoraAppId", "agoraCodec", "agoraDualStream", "agoraRegion", "elevenLabsModelId", "elevenLabsLatencyTier", "hasAgoraCertificate", "hasElevenLabsKey", "updatedAt"]
+    },
+    "GiftItem": {
+      "title": "GiftItem",
+      "description": "Virtual luxury gift available in calls, live streams, and chats.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "tier": { "type": "string", "enum": ["rose", "crown", "diamond", "yacht"] },
+        "coinCost": { "type": "number" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "tier", "coinCost", "active", "updatedAt"]
+    },
+    "CoinPackage": {
+      "title": "CoinPackage",
+      "description": "Coin bundle sold via the Super Admin configured third-party checkout site.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "coins": { "type": "number" },
+        "bonusCoins": { "type": "number" },
+        "priceUsd": { "type": "number" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "label", "coins", "bonusCoins", "priceUsd", "active", "updatedAt"]
+    },
+    "LiveStream": {
+      "title": "LiveStream",
+      "description": "Active or ended creator live broadcast room.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "language": { "type": "string", "enum": ["bn", "hi", "ur", "ar", "en"] },
+        "channelName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "viewerCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["live", "ended"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "hostUid", "hostName", "title", "language", "channelName", "viewerCount", "status", "createdAt", "updatedAt"]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "Direct messaging thread between two participants.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participantIds": { "type": "array" },
+        "lastMessage": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "participantIds", "lastMessage", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message or gift receipt inside a chat thread.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "kind": { "type": "string", "enum": ["text", "gift", "call_invite"] },
+        "giftCoins": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "senderUid", "text", "kind", "createdAt"]
+    },
+    "CallSession": {
+      "title": "CallSession",
+      "description": "P2P video/voice call session record with live translation billing details.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "callerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channelName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "callType": { "type": "string", "enum": ["video", "voice"] },
+        "status": { "type": "string", "enum": ["ringing", "active", "ended"] },
+        "translationEnabledByUid": { "type": "string", "maxLength": 128 },
+        "durationSeconds": { "type": "number" },
+        "baseCoinsBilled": { "type": "number" },
+        "translationCoinsBilled": { "type": "number" },
+        "commissionCoinsEarned": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "callerUid", "hostUid", "channelName", "callType", "status", "translationEnabledByUid", "durationSeconds", "baseCoinsBilled", "translationCoinsBilled", "commissionCoinsEarned", "createdAt", "updatedAt"]
+    },
+    "LedgerTransaction": {
+      "title": "LedgerTransaction",
+      "description": "Immutable coin purchase, call charge, translation surcharge, gift, or commission entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["coin_purchase", "call_charge", "translation_charge", "gift_sent", "commission_earned", "gift_commission"] },
+        "amountCoins": { "type": "number" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "counterpartyName": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "type", "amountCoins", "description", "createdAt"]
+    },
+    "TimelinePost": {
+      "title": "TimelinePost",
+      "description": "User voice introduction or timeline audio note shared on their public profile.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "authorAvatar": { "type": "string", "maxLength": 65000 },
+        "caption": { "type": "string", "maxLength": 300 },
+        "audioUrl": { "type": "string", "minLength": 1, "maxLength": 360000 },
+        "durationSeconds": { "type": "number" },
+        "likesCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "authorName", "audioUrl", "durationSeconds", "likesCount", "createdAt", "updatedAt"]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Friend request, accepted connection, or block relationship between two users.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participants": { "type": "array" },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "receiverUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "blocked"] },
+        "blockedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "participants", "senderUid", "receiverUid", "status", "blockedByUid", "createdAt", "updatedAt"]
+    },
+    "StreamComment": {
+      "title": "StreamComment",
+      "description": "Live stream text comment, voice comment, gift alert, or host reply.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "streamId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "senderAvatar": { "type": "string", "maxLength": 65000 },
+        "isHost": { "type": "boolean" },
+        "senderWealthCoins": { "type": "number" },
+        "kind": { "type": "string", "enum": ["text", "voice", "gift"] },
+        "text": { "type": "string", "maxLength": 500 },
+        "audioUrl": { "type": "string", "maxLength": 360000 },
+        "durationSeconds": { "type": "number" },
+        "giftName": { "type": "string", "maxLength": 60 },
+        "giftCoins": { "type": "number" },
+        "replyToId": { "type": "string", "maxLength": 128 },
+        "replyToSender": { "type": "string", "maxLength": 60 },
+        "replyToText": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "streamId", "senderUid", "senderName", "isHost", "kind", "text", "createdAt"]
+    },
+    "StreamReaction": {
+      "title": "StreamReaction",
+      "description": "Love or angry reaction by host or viewer on a live stream or live comment.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "streamId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["stream", "comment"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reaction": { "type": "string", "enum": ["love", "angry"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "streamId", "targetType", "targetId", "uid", "reaction", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public creator/caller profiles."
+    },
+    "/user_private/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Split PII, coin wallet balance, creator earnings, and KYC status."
+    },
+    "/verifications/{verificationId}": {
+      "schema": { "$ref": "#/entities/VerificationRequest" },
+      "description": "KYC verification submissions."
+    },
+    "/platform_config/{configId}": {
+      "schema": { "$ref": "#/entities/PlatformConfig" },
+      "description": "Global platform pricing, commission, Agora SDK, and ElevenLabs configuration."
+    },
+    "/gifts/{giftId}": {
+      "schema": { "$ref": "#/entities/GiftItem" },
+      "description": "Admin-managed luxury gift catalog."
+    },
+    "/coin_packages/{packageId}": {
+      "schema": { "$ref": "#/entities/CoinPackage" },
+      "description": "Admin-managed coin purchase packages."
+    },
+    "/streams/{streamId}": {
+      "schema": { "$ref": "#/entities/LiveStream" },
+      "description": "Live broadcast rooms."
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "Direct 1-on-1 chat threads."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages within a direct chat thread."
+    },
+    "/calls/{callId}": {
+      "schema": { "$ref": "#/entities/CallSession" },
+      "description": "Video/voice call sessions and translation billing metrics."
+    },
+    "/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/LedgerTransaction" },
+      "description": "Financial coin and commission transaction history."
+    },
+    "/timeline_posts/{postId}": {
+      "schema": { "$ref": "#/entities/TimelinePost" },
+      "description": "Voice timeline posts published by users on their public profiles."
+    },
+    "/friend_requests/{pairId}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "Friend requests, accepted friendships, and user blocks."
+    },
+    "/stream_comments/{commentId}": {
+      "schema": { "$ref": "#/entities/StreamComment" },
+      "description": "Live stream text comments, voice comments, coin gifts, and host replies."
+    },
+    "/stream_reactions/{reactionId}": {
+      "schema": { "$ref": "#/entities/StreamReaction" },
+      "description": "Love and angry reactions on live streams and live comments."
+    }
+  }
+}

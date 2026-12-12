@@ -1,0 +1,98 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root,
+[data-theme="dark-luxury-gold"] {
+  --bg-canvas: #09090d;
+  --bg-surface: #12131a;
+  --bg-elevated: #191b24;
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --text-primary: #f8f7f4;
+  --text-muted: #9ca3af;
+  --accent: #f5c542;
+  --accent-hover: #eab308;
+  --accent-ink: #09090d;
+  --accent-soft: rgba(245, 197, 66, 0.14);
+}
+
+[data-theme="obsidian-emerald"] {
+  --bg-canvas: #070b09;
+  --bg-surface: #0f1713;
+  --bg-elevated: #15221c;
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --text-primary: #f4fbf7;
+  --text-muted: #94a39c;
+  --accent: #10b981;
+  --accent-hover: #059669;
+  --accent-ink: #051a10;
+  --accent-soft: rgba(16, 185, 129, 0.14);
+}
+
+[data-theme="velvet-crimson"] {
+  --bg-canvas: #0b0709;
+  --bg-surface: #150e12;
+  --bg-elevated: #1f141a;
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --text-primary: #fcf7f8;
+  --text-muted: #a19297;
+  --accent: #f43f5e;
+  --accent-hover: #e11d48;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(244, 63, 94, 0.14);
+}
+
+[data-theme="pearl-ivory"] {
+  --bg-canvas: #faf8f5;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f3efe8;
+  --border-hairline: rgba(20, 20, 24, 0.1);
+  --text-primary: #141418;
+  --text-muted: #5e5e68;
+  --accent: #b47b09;
+  --accent-hover: #966506;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(180, 123, 9, 0.12);
+}
+
+@layer base {
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family:
+      "Plus Jakarta Sans",
+      "Noto Sans Bengali",
+      "Noto Sans Devanagari",
+      "Noto Sans Arabic",
+      system-ui,
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .font-display {
+    font-family:
+      "Cormorant Garamond",
+      "Noto Sans Bengali",
+      "Noto Sans Devanagari",
+      "Noto Sans Arabic",
+      Georgia,
+      serif;
+  }
+
+  .font-mono-num {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

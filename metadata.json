@@ -1,0 +1,6 @@
+{
+  "name": "Aurelia Live",
+  "description": "Dark luxury video and voice calling, live streaming, gifting, and real-time ElevenLabs voice-cloned multilingual translation platform with Super Admin control console.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

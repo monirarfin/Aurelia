@@ -1,0 +1,614 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Minimal Global Primitives
+    function isSignedIn() {
+      return request.auth != null && (
+        request.auth.token.email_verified == true ||
+        request.auth.token.phone_number != null ||
+        request.auth.token.firebase.sign_in_provider == 'apple.com'
+      );
+    }
+
+    function isAdmin() {
+      return request.auth != null &&
+        request.auth.token.email_verified == true && (
+        request.auth.token.email == 'mdmonirahamedarfin@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // 3. Collection Rules
+    match /test/connection {
+      allow get: if true;
+    }
+
+    match /admins/{uid} {
+      allow get: if uid.size() >= 1 && uid.size() <= 128 && isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list, create, update, delete: if isAdmin();
+    }
+
+    match /users/{userId} {
+      function isValidUserProfile(data) {
+        return data.keys().hasAll([
+          'uid', 'displayName', 'role', 'spokenLanguage', 'preferredTranslationLanguage',
+          'isVerified', 'isOnline', 'ratePerMinuteCoins', 'themePreset', 'uiLanguage',
+          'createdAt', 'updatedAt'
+        ]) && data.keys().hasOnly([
+          'uid', 'displayName', 'role', 'gender', 'country', 'dateOfBirth', 'age', 'onboardingCompleted',
+          'avatarUrl', 'headline', 'bio', 'interests', 'spokenLanguage',
+          'preferredTranslationLanguage', 'isVerified', 'isOnline', 'ratePerMinuteCoins',
+          'elevenLabsVoiceId', 'themePreset', 'uiLanguage',
+          'totalCoinsPurchased', 'totalCoinsSpent', 'totalGiftsSentCoins',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        data.role in ['male', 'female', 'admin'] &&
+        (!('gender' in data) || data.gender in ['male', 'female']) &&
+        (!('country' in data) || (data.country is string && data.country.size() <= 64)) &&
+        (!('dateOfBirth' in data) || (data.dateOfBirth is string && data.dateOfBirth.size() <= 16)) &&
+        (!('age' in data) || (data.age is number && data.age >= 13 && data.age <= 115)) &&
+        (!('onboardingCompleted' in data) || data.onboardingCompleted is bool) &&
+        (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 65000)) &&
+        (!('headline' in data) || (data.headline is string && data.headline.size() <= 120)) &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 280)) &&
+        (!('interests' in data) || (data.interests is list && data.interests.size() <= 6)) &&
+        data.spokenLanguage in ['bn', 'hi', 'ur', 'ar', 'en'] &&
+        data.preferredTranslationLanguage in ['bn', 'hi', 'ur', 'ar', 'en'] &&
+        data.isVerified is bool &&
+        data.isOnline is bool &&
+        data.ratePerMinuteCoins is number && data.ratePerMinuteCoins >= 0 && data.ratePerMinuteCoins <= 5000 &&
+        (!('elevenLabsVoiceId' in data) || (data.elevenLabsVoiceId is string && data.elevenLabsVoiceId.size() <= 128)) &&
+        data.themePreset in ['dark-luxury-gold', 'obsidian-emerald', 'velvet-crimson', 'pearl-ivory'] &&
+        data.uiLanguage in ['bn', 'hi', 'ur', 'ar', 'en'] &&
+        (!('totalCoinsPurchased' in data) || (data.totalCoinsPurchased is number && data.totalCoinsPurchased >= 0 && data.totalCoinsPurchased <= 100000000)) &&
+        (!('totalCoinsSpent' in data) || (data.totalCoinsSpent is number && data.totalCoinsSpent >= 0 && data.totalCoinsSpent <= 100000000)) &&
+        (!('totalGiftsSentCoins' in data) || (data.totalGiftsSentCoins is number && data.totalGiftsSentCoins >= 0 && data.totalGiftsSentCoins <= 100000000)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+      }
+
+      function isValidWealthDelta() {
+        let dPurchased = request.resource.data.get('totalCoinsPurchased', 0) - resource.data.get('totalCoinsPurchased', 0);
+        let dSpent = request.resource.data.get('totalCoinsSpent', 0) - resource.data.get('totalCoinsSpent', 0);
+        let dGifts = request.resource.data.get('totalGiftsSentCoins', 0) - resource.data.get('totalGiftsSentCoins', 0);
+        let privBefore = get(/databases/$(database)/documents/user_private/$(userId)).data.coinBalance;
+        let privAfter = getAfter(/databases/$(database)/documents/user_private/$(userId)).data.coinBalance;
+        return dPurchased >= 0 && dSpent >= 0 && dGifts >= 0 && dGifts <= dSpent && (
+          (dPurchased == 0 && dSpent == 0) ||
+          (dSpent > 0 && dPurchased == 0 && (privBefore - privAfter) >= dSpent) ||
+          (dPurchased > 0 && dSpent == 0 && (privAfter - privBefore) >= dPurchased)
+        );
+      }
+
+      allow get: if userId.size() >= 1 && userId.size() <= 128 && isSignedIn();
+      allow list: if isSignedIn() && resource.data.role in ['male', 'female', 'admin'];
+      allow create: if userId.size() >= 1 && userId.size() <= 128 && isSignedIn() &&
+        request.auth.uid == userId &&
+        isValidUserProfile(request.resource.data) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            request.resource.data.role in ['male', 'female'] &&
+            request.resource.data.isVerified == false &&
+            request.resource.data.get('totalCoinsPurchased', 0) == 0 &&
+            request.resource.data.get('totalCoinsSpent', 0) == 0 &&
+            request.resource.data.get('totalGiftsSentCoins', 0) == 0
+          )
+        );
+      allow update: if userId.size() >= 1 && userId.size() <= 128 && isSignedIn() &&
+        isValidUserProfile(request.resource.data) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            request.auth.uid == userId &&
+            request.resource.data.role in ['male', 'female'] &&
+            (
+              request.resource.data.isVerified == resource.data.isVerified ||
+              (
+                request.resource.data.isVerified == true &&
+                'dateOfBirth' in request.resource.data && request.resource.data.dateOfBirth.size() >= 8 &&
+                'age' in request.resource.data && request.resource.data.age >= 18 &&
+                getAfter(/databases/$(database)/documents/user_private/$(userId)).data.kycStatus == 'approved'
+              )
+            ) &&
+            isValidWealthDelta() &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'displayName', 'role', 'gender', 'country', 'dateOfBirth', 'age', 'onboardingCompleted',
+              'avatarUrl', 'headline', 'bio', 'interests', 'spokenLanguage',
+              'preferredTranslationLanguage', 'isVerified', 'isOnline', 'ratePerMinuteCoins',
+              'elevenLabsVoiceId', 'themePreset', 'uiLanguage',
+              'totalCoinsPurchased', 'totalCoinsSpent', 'totalGiftsSentCoins', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if userId.size() >= 1 && userId.size() <= 128 && isAdmin();
+    }
+
+    match /user_private/{userId} {
+      function isValidUserPrivate(data) {
+        return data.keys().hasAll([
+          'uid', 'email', 'coinBalance', 'earningsCoins', 'totalMinutesEarned',
+          'kycStatus', 'createdAt', 'updatedAt'
+        ]) && data.keys().hasOnly([
+          'uid', 'email', 'phoneNumber', 'freeTrialUsed', 'coinBalance', 'earningsCoins',
+          'totalMinutesEarned', 'kycStatus', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == userId &&
+        data.email is string && data.email.size() <= 180 &&
+        (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 32)) &&
+        (!('freeTrialUsed' in data) || data.freeTrialUsed is bool) &&
+        data.coinBalance is number && data.coinBalance >= 0 && data.coinBalance <= 100000000 &&
+        data.earningsCoins is number && data.earningsCoins >= 0 && data.earningsCoins <= 100000000 &&
+        data.totalMinutesEarned is number && data.totalMinutesEarned >= 0 && data.totalMinutesEarned <= 10000000 &&
+        data.kycStatus in ['none', 'pending', 'approved', 'rejected'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+      }
+
+      allow get: if userId.size() >= 1 && userId.size() <= 128 && isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if userId.size() >= 1 && userId.size() <= 128 && isSignedIn() &&
+        request.auth.uid == userId &&
+        isValidUserPrivate(request.resource.data) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        (isAdmin() || (request.resource.data.coinBalance <= 120 && request.resource.data.earningsCoins == 0 && request.resource.data.totalMinutesEarned == 0 && request.resource.data.kycStatus == 'none' && (!('freeTrialUsed' in request.resource.data) || request.resource.data.freeTrialUsed == false)));
+      allow update: if userId.size() >= 1 && userId.size() <= 128 && isSignedIn() &&
+        isValidUserPrivate(request.resource.data) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.email == resource.data.email &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            request.auth.uid == userId && (
+              (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['kycStatus', 'updatedAt']) &&
+                request.resource.data.kycStatus in ['pending', 'approved']) ||
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'coinBalance', 'earningsCoins', 'totalMinutesEarned', 'freeTrialUsed', 'phoneNumber', 'updatedAt'
+              ])
+            )
+          )
+        );
+      allow delete: if userId.size() >= 1 && userId.size() <= 128 && isAdmin();
+    }
+
+    match /verifications/{verificationId} {
+      allow get: if verificationId.size() >= 1 && verificationId.size() <= 128 && isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if verificationId.size() >= 1 && verificationId.size() <= 128 && isSignedIn() &&
+        request.resource.data.keys().hasAll(['id', 'uid', 'fullName', 'documentType', 'documentRef', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['id', 'uid', 'fullName', 'documentType', 'documentRef', 'selfieNote', 'status', 'reviewedBy', 'createdAt', 'updatedAt']) &&
+        request.resource.data.id == verificationId &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.fullName is string && request.resource.data.fullName.size() >= 2 && request.resource.data.fullName.size() <= 100 &&
+        request.resource.data.documentType is string && request.resource.data.documentType.size() >= 2 && request.resource.data.documentType.size() <= 40 &&
+        request.resource.data.documentRef is string && request.resource.data.documentRef.size() >= 3 && request.resource.data.documentRef.size() <= 80 &&
+        (!('selfieNote' in request.resource.data) || (request.resource.data.selfieNote is string && request.resource.data.selfieNote.size() <= 200)) &&
+        (
+          (request.resource.data.status == 'pending' && (!('reviewedBy' in request.resource.data) || request.resource.data.reviewedBy == '')) ||
+          (request.resource.data.status == 'approved' && request.resource.data.reviewedBy == 'ai_vision_verifier')
+        ) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if verificationId.size() >= 1 && verificationId.size() <= 128 && isAdmin() &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time &&
+        request.resource.data.status in ['pending', 'approved', 'rejected'] &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'updatedAt']);
+      allow delete: if verificationId.size() >= 1 && verificationId.size() <= 128 && isAdmin();
+    }
+
+    match /platform_config/{configId} {
+      allow get: if configId.size() >= 1 && configId.size() <= 128 && isSignedIn();
+      allow list: if false;
+      allow create, update: if configId.size() >= 1 && configId.size() <= 128 && isAdmin() &&
+        request.resource.data.keys().hasAll([
+          'baseVideoCoinsPerMin', 'baseVoiceCoinsPerMin', 'translationExtraCoinsPerMin',
+          'femaleCommissionPercent', 'thirdPartyCheckoutUrl', 'agoraAppId', 'agoraCodec',
+          'agoraDualStream', 'agoraRegion', 'elevenLabsModelId', 'elevenLabsLatencyTier',
+          'hasAgoraCertificate', 'hasElevenLabsKey', 'updatedAt'
+        ]) && request.resource.data.keys().hasOnly([
+          'baseVideoCoinsPerMin', 'baseVoiceCoinsPerMin', 'translationExtraCoinsPerMin',
+          'femaleCommissionPercent', 'thirdPartyCheckoutUrl', 'agoraAppId', 'agoraCodec',
+          'agoraDualStream', 'agoraRegion', 'elevenLabsModelId', 'elevenLabsLatencyTier',
+          'hasAgoraCertificate', 'hasElevenLabsKey', 'updatedAt'
+        ]) &&
+        request.resource.data.baseVideoCoinsPerMin is number && request.resource.data.baseVideoCoinsPerMin >= 1 &&
+        request.resource.data.baseVoiceCoinsPerMin is number && request.resource.data.baseVoiceCoinsPerMin >= 1 &&
+        request.resource.data.translationExtraCoinsPerMin is number && request.resource.data.translationExtraCoinsPerMin >= 0 &&
+        request.resource.data.femaleCommissionPercent is number && request.resource.data.femaleCommissionPercent >= 0 && request.resource.data.femaleCommissionPercent <= 100 &&
+        request.resource.data.thirdPartyCheckoutUrl is string && request.resource.data.thirdPartyCheckoutUrl.size() >= 8 && request.resource.data.thirdPartyCheckoutUrl.size() <= 500 &&
+        request.resource.data.agoraCodec in ['vp8', 'h264', 'vp9'] &&
+        request.resource.data.agoraDualStream is bool &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /gifts/{giftId} {
+      allow get: if giftId.size() >= 1 && giftId.size() <= 128 && isSignedIn();
+      allow list: if isSignedIn() && resource.data.active is bool;
+      allow create, update: if giftId.size() >= 1 && giftId.size() <= 128 && isAdmin() &&
+        request.resource.data.keys().hasAll(['id', 'name', 'tier', 'coinCost', 'active', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['id', 'name', 'tier', 'coinCost', 'active', 'updatedAt']) &&
+        request.resource.data.id == giftId &&
+        request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60 &&
+        request.resource.data.tier in ['rose', 'crown', 'diamond', 'yacht'] &&
+        request.resource.data.coinCost is number && request.resource.data.coinCost >= 1 && request.resource.data.coinCost <= 1000000 &&
+        request.resource.data.active is bool &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if giftId.size() >= 1 && giftId.size() <= 128 && isAdmin();
+    }
+
+    match /coin_packages/{packageId} {
+      allow get: if packageId.size() >= 1 && packageId.size() <= 128 && isSignedIn();
+      allow list: if isSignedIn() && resource.data.active is bool;
+      allow create, update: if packageId.size() >= 1 && packageId.size() <= 128 && isAdmin() &&
+        request.resource.data.keys().hasAll(['id', 'label', 'coins', 'bonusCoins', 'priceUsd', 'active', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['id', 'label', 'coins', 'bonusCoins', 'priceUsd', 'active', 'updatedAt']) &&
+        request.resource.data.id == packageId &&
+        request.resource.data.label is string && request.resource.data.label.size() >= 1 && request.resource.data.label.size() <= 60 &&
+        request.resource.data.coins is number && request.resource.data.coins >= 1 && request.resource.data.coins <= 10000000 &&
+        request.resource.data.bonusCoins is number && request.resource.data.bonusCoins >= 0 && request.resource.data.bonusCoins <= 10000000 &&
+        request.resource.data.priceUsd is number && request.resource.data.priceUsd >= 0 && request.resource.data.priceUsd <= 100000 &&
+        request.resource.data.active is bool &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if packageId.size() >= 1 && packageId.size() <= 128 && isAdmin();
+    }
+
+    match /streams/{streamId} {
+      function isValidLiveStream(data) {
+        return data.keys().hasAll([
+          'id', 'hostUid', 'hostName', 'title', 'language', 'channelName',
+          'viewerCount', 'status', 'createdAt', 'updatedAt'
+        ]) && data.keys().hasOnly([
+          'id', 'hostUid', 'hostName', 'title', 'language', 'channelName',
+          'viewerCount', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == streamId &&
+        data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+        data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 60 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.language in ['bn', 'hi', 'ur', 'ar', 'en'] &&
+        data.channelName is string && data.channelName.size() >= 1 && data.channelName.size() <= 100 &&
+        data.viewerCount is number && data.viewerCount >= 0 && data.viewerCount <= 10000000 &&
+        data.status in ['live', 'ended'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+      }
+
+      allow get: if streamId.size() >= 1 && streamId.size() <= 128 && isSignedIn();
+      allow list: if isSignedIn() && resource.data.status in ['live', 'ended'];
+      allow create: if streamId.size() >= 1 && streamId.size() <= 128 && isSignedIn() &&
+        isValidLiveStream(request.resource.data) &&
+        request.resource.data.hostUid == request.auth.uid &&
+        request.resource.data.status == 'live' &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if streamId.size() >= 1 && streamId.size() <= 128 && isSignedIn() &&
+        isValidLiveStream(request.resource.data) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.hostUid == resource.data.hostUid &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            resource.data.status == 'live' && (
+              (resource.data.hostUid == request.auth.uid &&
+                request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'title', 'viewerCount', 'updatedAt'])) ||
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewerCount', 'updatedAt'])
+            )
+          )
+        );
+      allow delete: if streamId.size() >= 1 && streamId.size() <= 128 && isAdmin();
+    }
+
+    match /chats/{chatId} {
+      allow get: if chatId.size() >= 1 && chatId.size() <= 128 && isSignedIn() && (request.auth.uid in resource.data.participantIds || isAdmin());
+      allow list: if isSignedIn() && (request.auth.uid in resource.data.participantIds || isAdmin());
+      allow create: if chatId.size() >= 1 && chatId.size() <= 128 && isSignedIn() &&
+        request.resource.data.keys().hasAll(['id', 'participantIds', 'lastMessage', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['id', 'participantIds', 'lastMessage', 'createdAt', 'updatedAt']) &&
+        request.resource.data.id == chatId &&
+        request.resource.data.participantIds is list && request.resource.data.participantIds.size() == 2 &&
+        request.resource.data.lastMessage is string && request.resource.data.lastMessage.size() <= 400 &&
+        request.auth.uid in request.resource.data.participantIds &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if chatId.size() >= 1 && chatId.size() <= 128 && isSignedIn() &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.participantIds == resource.data.participantIds &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time &&
+        request.resource.data.lastMessage is string && request.resource.data.lastMessage.size() <= 400 &&
+        (request.auth.uid in resource.data.participantIds || isAdmin()) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'updatedAt']);
+      allow delete: if chatId.size() >= 1 && chatId.size() <= 128 && isAdmin();
+
+      match /messages/{messageId} {
+        allow get: if chatId.size() >= 1 && chatId.size() <= 128 && messageId.size() >= 1 && messageId.size() <= 128 && isSignedIn() &&
+          (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds || isAdmin());
+        allow list: if chatId.size() >= 1 && chatId.size() <= 128 && isSignedIn() &&
+          (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds || isAdmin());
+        allow create: if chatId.size() >= 1 && chatId.size() <= 128 && messageId.size() >= 1 && messageId.size() <= 128 && isSignedIn() &&
+          request.resource.data.keys().hasAll(['id', 'senderUid', 'text', 'kind', 'createdAt']) &&
+          request.resource.data.keys().hasOnly(['id', 'senderUid', 'text', 'kind', 'giftCoins', 'createdAt']) &&
+          request.resource.data.id == messageId &&
+          request.resource.data.senderUid == request.auth.uid &&
+          request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000 &&
+          request.resource.data.kind in ['text', 'gift', 'call_invite'] &&
+          (!('giftCoins' in request.resource.data) || (request.resource.data.giftCoins is number && request.resource.data.giftCoins >= 0 && request.resource.data.giftCoins <= 1000000)) &&
+          request.resource.data.createdAt == request.time &&
+          (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds || isAdmin());
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    match /calls/{callId} {
+      function isValidCallSession(data) {
+        return data.keys().hasAll([
+          'id', 'callerUid', 'hostUid', 'channelName', 'callType', 'status',
+          'translationEnabledByUid', 'durationSeconds', 'baseCoinsBilled',
+          'translationCoinsBilled', 'commissionCoinsEarned', 'createdAt', 'updatedAt'
+        ]) && data.keys().hasOnly([
+          'id', 'callerUid', 'hostUid', 'channelName', 'callType', 'status',
+          'translationEnabledByUid', 'durationSeconds', 'baseCoinsBilled',
+          'translationCoinsBilled', 'commissionCoinsEarned', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == callId &&
+        data.callerUid is string && data.callerUid.size() >= 1 && data.callerUid.size() <= 128 &&
+        data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+        data.channelName is string && data.channelName.size() >= 1 && data.channelName.size() <= 100 &&
+        data.callType in ['video', 'voice'] &&
+        data.status in ['ringing', 'active', 'ended'] &&
+        data.translationEnabledByUid is string && data.translationEnabledByUid.size() <= 128 &&
+        data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+        data.baseCoinsBilled is number && data.baseCoinsBilled >= 0 &&
+        data.translationCoinsBilled is number && data.translationCoinsBilled >= 0 &&
+        data.commissionCoinsEarned is number && data.commissionCoinsEarned >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+      }
+
+      allow get: if callId.size() >= 1 && callId.size() <= 128 && isSignedIn() &&
+        (resource.data.callerUid == request.auth.uid || resource.data.hostUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+        (resource.data.callerUid == request.auth.uid || resource.data.hostUid == request.auth.uid || isAdmin());
+      allow create: if callId.size() >= 1 && callId.size() <= 128 && isSignedIn() &&
+        isValidCallSession(request.resource.data) &&
+        request.resource.data.callerUid == request.auth.uid &&
+        request.resource.data.status == 'ringing' &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if callId.size() >= 1 && callId.size() <= 128 && isSignedIn() &&
+        isValidCallSession(request.resource.data) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.callerUid == resource.data.callerUid &&
+        request.resource.data.hostUid == resource.data.hostUid &&
+        request.resource.data.channelName == resource.data.channelName &&
+        request.resource.data.callType == resource.data.callType &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            resource.data.status != 'ended' &&
+            (resource.data.callerUid == request.auth.uid || resource.data.hostUid == request.auth.uid) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'translationEnabledByUid', 'durationSeconds',
+              'baseCoinsBilled', 'translationCoinsBilled', 'commissionCoinsEarned', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if callId.size() >= 1 && callId.size() <= 128 && isAdmin();
+    }
+
+    match /transactions/{txId} {
+      allow get: if txId.size() >= 1 && txId.size() <= 128 && isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if txId.size() >= 1 && txId.size() <= 128 && isSignedIn() &&
+        request.resource.data.keys().hasAll(['id', 'uid', 'type', 'amountCoins', 'description', 'createdAt']) &&
+        request.resource.data.keys().hasOnly(['id', 'uid', 'type', 'amountCoins', 'description', 'counterpartyName', 'createdAt']) &&
+        request.resource.data.id == txId &&
+        request.resource.data.uid is string && request.resource.data.uid.size() >= 1 && request.resource.data.uid.size() <= 128 &&
+        request.resource.data.type in ['coin_purchase', 'call_charge', 'translation_charge', 'gift_sent', 'commission_earned', 'gift_commission'] &&
+        request.resource.data.amountCoins is number && request.resource.data.amountCoins >= -10000000 && request.resource.data.amountCoins <= 10000000 &&
+        request.resource.data.description is string && request.resource.data.description.size() >= 1 && request.resource.data.description.size() <= 200 &&
+        (!('counterpartyName' in request.resource.data) || (request.resource.data.counterpartyName is string && request.resource.data.counterpartyName.size() <= 80)) &&
+        (request.resource.data.uid == request.auth.uid || isAdmin()) &&
+        request.resource.data.createdAt == request.time;
+      allow update, delete: if isAdmin();
+    }
+
+    match /timeline_posts/{postId} {
+      function isValidTimelinePost(data) {
+        return data.keys().hasAll([
+          'id', 'uid', 'authorName', 'audioUrl', 'durationSeconds', 'likesCount', 'createdAt', 'updatedAt'
+        ]) && data.keys().hasOnly([
+          'id', 'uid', 'authorName', 'authorAvatar', 'caption', 'audioUrl',
+          'durationSeconds', 'likesCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == postId &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+        (!('authorAvatar' in data) || (data.authorAvatar is string && data.authorAvatar.size() <= 65000)) &&
+        (!('caption' in data) || (data.caption is string && data.caption.size() <= 300)) &&
+        data.audioUrl is string && data.audioUrl.size() >= 1 && data.audioUrl.size() <= 360000 &&
+        data.durationSeconds is number && data.durationSeconds >= 1 && data.durationSeconds <= 60 &&
+        data.likesCount is number && data.likesCount >= 0 && data.likesCount <= 10000000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+      }
+
+      allow get: if postId.size() >= 1 && postId.size() <= 128 && isSignedIn();
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || resource.data.uid is string);
+      allow create: if postId.size() >= 1 && postId.size() <= 128 && isSignedIn() &&
+        isValidTimelinePost(request.resource.data) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.likesCount == 0 &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if postId.size() >= 1 && postId.size() <= 128 && isSignedIn() &&
+        isValidTimelinePost(request.resource.data) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+            request.resource.data.likesCount == resource.data.likesCount + 1
+          ) ||
+          (
+            resource.data.uid == request.auth.uid &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'authorName', 'authorAvatar', 'updatedAt'])
+          )
+        );
+      allow delete: if postId.size() >= 1 && postId.size() <= 128 && isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+    }
+
+    match /friend_requests/{pairId} {
+      function isValidFriendRequest(data) {
+        return data.keys().hasAll([
+          'id', 'participants', 'senderUid', 'receiverUid', 'status', 'blockedByUid', 'createdAt', 'updatedAt'
+        ]) && data.keys().hasOnly([
+          'id', 'participants', 'senderUid', 'receiverUid', 'status', 'blockedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == pairId &&
+        data.participants is list && data.participants.size() == 2 &&
+        data.participants[0] != data.participants[1] &&
+        data.senderUid in data.participants &&
+        data.receiverUid in data.participants &&
+        data.senderUid != data.receiverUid &&
+        data.status in ['pending', 'accepted', 'blocked'] &&
+        data.blockedByUid is string && data.blockedByUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+      }
+
+      allow get: if pairId.size() >= 3 && pairId.size() <= 260 && isSignedIn() && (request.auth.uid in resource.data.participants || isAdmin());
+      allow list: if isSignedIn() && (request.auth.uid in resource.data.participants || isAdmin());
+      allow create: if pairId.size() >= 3 && pairId.size() <= 260 && isSignedIn() &&
+        isValidFriendRequest(request.resource.data) &&
+        request.auth.uid in request.resource.data.participants &&
+        request.resource.data.senderUid == request.auth.uid &&
+        (
+          (request.resource.data.status == 'pending' && request.resource.data.blockedByUid == '') ||
+          (request.resource.data.status == 'blocked' && request.resource.data.blockedByUid == request.auth.uid)
+        ) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if pairId.size() >= 3 && pairId.size() <= 260 && isSignedIn() &&
+        isValidFriendRequest(request.resource.data) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.participants == resource.data.participants &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time &&
+        request.auth.uid in resource.data.participants &&
+        (
+          isAdmin() ||
+          (
+            resource.data.status == 'pending' &&
+            request.resource.data.status == 'accepted' &&
+            (request.auth.uid == resource.data.receiverUid || resource.data.receiverUid.matches('^host_.*')) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          (
+            resource.data.status != 'blocked' &&
+            request.resource.data.status == 'blocked' &&
+            request.resource.data.blockedByUid == request.auth.uid &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'blockedByUid', 'updatedAt'])
+          )
+        );
+      allow delete: if pairId.size() >= 3 && pairId.size() <= 260 && isSignedIn() &&
+        (
+          isAdmin() ||
+          (
+            request.auth.uid in resource.data.participants &&
+            (resource.data.status != 'blocked' || resource.data.blockedByUid == request.auth.uid)
+          )
+        );
+    }
+
+    match /stream_comments/{commentId} {
+      allow get: if commentId.size() >= 1 && commentId.size() <= 128 && isSignedIn();
+      allow list: if isSignedIn() && resource.data.streamId is string;
+      allow create: if commentId.size() >= 1 && commentId.size() <= 128 && isSignedIn() &&
+        request.resource.data.keys().hasAll(['id', 'streamId', 'senderUid', 'senderName', 'isHost', 'kind', 'text', 'createdAt']) &&
+        request.resource.data.keys().hasOnly([
+          'id', 'streamId', 'senderUid', 'senderName', 'senderAvatar', 'isHost', 'senderWealthCoins',
+          'kind', 'text', 'audioUrl', 'durationSeconds', 'giftName', 'giftCoins',
+          'replyToId', 'replyToSender', 'replyToText', 'createdAt'
+        ]) &&
+        request.resource.data.id == commentId &&
+        request.resource.data.streamId is string && request.resource.data.streamId.size() >= 1 && request.resource.data.streamId.size() <= 128 &&
+        request.resource.data.senderUid == request.auth.uid &&
+        request.resource.data.senderName is string && request.resource.data.senderName.size() >= 1 && request.resource.data.senderName.size() <= 60 &&
+        request.resource.data.isHost is bool &&
+        (!('senderWealthCoins' in request.resource.data) || (request.resource.data.senderWealthCoins is number && request.resource.data.senderWealthCoins >= 0 && request.resource.data.senderWealthCoins <= 100000000)) &&
+        request.resource.data.kind in ['text', 'voice', 'gift'] &&
+        request.resource.data.text is string && request.resource.data.text.size() <= 500 &&
+        (!('audioUrl' in request.resource.data) || (request.resource.data.audioUrl is string && request.resource.data.audioUrl.size() <= 360000)) &&
+        (!('durationSeconds' in request.resource.data) || (request.resource.data.durationSeconds is number && request.resource.data.durationSeconds >= 1 && request.resource.data.durationSeconds <= 30)) &&
+        request.resource.data.createdAt == request.time &&
+        (
+          request.resource.data.isHost == false ||
+          isAdmin() ||
+          (
+            exists(/databases/$(database)/documents/streams/$(request.resource.data.streamId)) &&
+            get(/databases/$(database)/documents/streams/$(request.resource.data.streamId)).data.hostUid == request.auth.uid
+          )
+        );
+      allow update: if commentId.size() >= 1 && commentId.size() <= 128 && isAdmin();
+      allow delete: if commentId.size() >= 1 && commentId.size() <= 128 && isSignedIn() && (resource.data.senderUid == request.auth.uid || isAdmin());
+    }
+
+    match /stream_reactions/{reactionId} {
+      allow get: if reactionId.size() >= 3 && reactionId.size() <= 128 && isSignedIn();
+      allow list: if isSignedIn() && resource.data.streamId is string;
+      allow create: if reactionId.size() >= 3 && reactionId.size() <= 128 && isSignedIn() &&
+        request.resource.data.keys().hasAll(['id', 'streamId', 'targetType', 'targetId', 'uid', 'reaction', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['id', 'streamId', 'targetType', 'targetId', 'uid', 'reaction', 'createdAt', 'updatedAt']) &&
+        request.resource.data.id == reactionId &&
+        request.resource.data.streamId is string && request.resource.data.streamId.size() >= 1 && request.resource.data.streamId.size() <= 128 &&
+        request.resource.data.targetType in ['stream', 'comment'] &&
+        request.resource.data.targetId is string && request.resource.data.targetId.size() >= 1 && request.resource.data.targetId.size() <= 128 &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.reaction in ['love', 'angry'] &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if reactionId.size() >= 3 && reactionId.size() <= 128 && isSignedIn() &&
+        request.resource.data.keys().hasAll(['id', 'streamId', 'targetType', 'targetId', 'uid', 'reaction', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['id', 'streamId', 'targetType', 'targetId', 'uid', 'reaction', 'createdAt', 'updatedAt']) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.streamId == resource.data.streamId &&
+        request.resource.data.targetType == resource.data.targetType &&
+        request.resource.data.targetId == resource.data.targetId &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.reaction in ['love', 'angry'] &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time &&
+        (resource.data.uid == request.auth.uid || isAdmin()) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reaction', 'updatedAt']);
+      allow delete: if reactionId.size() >= 3 && reactionId.size() <= 128 && isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+    }
+  }
+}
